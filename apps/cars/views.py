@@ -1,3 +1,26 @@
-from django.shortcuts import render
+from rest_framework import generics
+from rest_framework.exceptions import NotFound, ValidationError
 
-# Create your views here.
+from .models import Car
+from .serializers import CarSerializer
+
+
+class CarView(generics.RetrieveUpdateAPIView):
+    """Показать или изменить свою машину: GET / PUT / PATCH /api/car/"""
+    serializer_class = CarSerializer
+
+    def get_object(self):
+        try:
+            return self.request.user.car
+        except Car.DoesNotExist:
+            raise NotFound('Автомобиль ещё не добавлен')
+
+
+class CarCreateView(generics.CreateAPIView):
+    """Добавить машину: POST /api/car/create/"""
+    serializer_class = CarSerializer
+
+    def perform_create(self, serializer):
+        if Car.objects.filter(owner=self.request.user).exists():
+            raise ValidationError('У вас уже есть автомобиль')
+        serializer.save(owner=self.request.user)
