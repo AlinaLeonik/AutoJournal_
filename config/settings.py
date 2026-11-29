@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'apps.cars',
     'apps.service',
+    'apps.fuel',
 ]
 
 MIDDLEWARE = [
