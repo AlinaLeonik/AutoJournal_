@@ -9,4 +9,5 @@ urlpatterns = [
     path('api/', include('apps.cars.urls')),
     path('api/auth/', include('apps.accounts.urls')),
     path('api/', include('apps.fuel.urls')),
+    path('api/', include('apps.analytics.urls')),
 ]
