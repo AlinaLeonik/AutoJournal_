@@ -1,3 +1,9 @@
+from decimal import Decimal
+
+from django.db.models import Sum
+from django.utils import timezone
+
+from rest_framework.exceptions import ValidationError
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,10 +17,7 @@ class OverviewView(APIView):
     """Последние 5 записей из заправок и ТО: GET /api/overview/"""
 
     def get(self, request):
-        try:
-            car = request.user.car
-        except Car.DoesNotExist:
-            raise NotFound('Автомобиль ещё не добавлен')
+        car = get_user_car(request.user)
 
         items = []
 
@@ -44,3 +47,54 @@ class OverviewView(APIView):
 
         items.sort(key=lambda item: item['created_at'], reverse=True)
         return Response(items[:LIMIT])
+
+
+def get_user_car(user):
+    try:
+        return user.car
+    except Car.DoesNotExist:
+        raise NotFound('Автомобиль ещё не добавлен')
+
+
+def parse_int(value, name, minimum, maximum):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise ValidationError({name: 'Должно быть целым числом'})
+    if not minimum <= number <= maximum:
+        raise ValidationError({name: f'Допустимо от {minimum} до {maximum}'})
+    return number
+
+
+def summarize(car, **date_filter):
+    """Сумма трат и доля каждой категории за период."""
+    fuel = car.refuelings.filter(**date_filter).aggregate(s=Sum('cost'))['s'] or Decimal('0')
+    service = car.services.filter(**date_filter).aggregate(s=Sum('cost'))['s'] or Decimal('0')
+    total = fuel + service
+
+    def percent(value):
+        return round(float(value / total * 100), 1) if total else 0
+
+    return {
+        'total': total,
+        'categories': [
+            {'key': 'fuel', 'name': 'Заправки', 'sum': fuel, 'percent': percent(fuel)},
+            {'key': 'service', 'name': 'ТО', 'sum': service, 'percent': percent(service)},
+        ],
+    }
+
+
+class AnalyticsView(APIView):
+    """Траты за месяц и за год: GET /api/analytics/?year=2026&month=11"""
+
+    def get(self, request):
+        car = get_user_car(request.user)
+        today = timezone.localdate()
+        year = parse_int(request.query_params.get('year', today.year), 'year', 2000, 2100)
+        month = parse_int(request.query_params.get('month', today.month), 'month', 1, 12)
+
+        return Response({
+            'period': {'year': year, 'month': month},
+            'month': summarize(car, date__year=year, date__month=month),
+            'year': summarize(car, date__year=year),
+        })
