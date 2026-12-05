@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'apps.cars',
     'apps.service',
     'apps.fuel',
+    'apps.reports',
 ]
 
 MIDDLEWARE = [
