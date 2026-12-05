@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AutoJournal: кабинет</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="logo">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#e5383b"/>
+          <path d="M7 21a9 9 0 1 1 18 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M16 21l4.5-6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <span>AutoJournal</span>
+      </div>
+      <button id="logout" class="btn btn-ghost" type="button">Выйти</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Шапка кабинета: автомобиль, пробег, расход -->
+    <section id="vehicle" class="card vehicle" aria-live="polite">
+      <p class="loading">Загружаем данные автомобиля...</p>
+    </section>
+
+    <!-- Если автомобиля ещё нет -->
+    <section id="add-car" class="card add-car" hidden>
+      <h2>Добавьте свой автомобиль</h2>
+      <p class="lead">Без него нельзя вести журнал заправок и обслуживания.</p>
+      <form id="form-car">
+        <div class="field-row">
+          <div class="field">
+            <label for="car-brand">Марка</label>
+            <input id="car-brand" name="brand" placeholder="BMW" required>
+          </div>
+          <div class="field">
+            <label for="car-model">Модель</label>
+            <input id="car-model" name="model" placeholder="e36" required>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="car-year">Год выпуска</label>
+            <input id="car-year" name="year" type="number" min="1900" max="2100" placeholder="1996" required>
+          </div>
+          <div class="field">
+            <label for="car-mileage">Пробег сейчас, км</label>
+            <input id="car-mileage" name="start_mileage" type="number" min="0" placeholder="0">
+          </div>
+        </div>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit">Добавить автомобиль</button>
+      </form>
+    </section>
+
+    <!-- Вкладки -->
+    <nav class="tabs" role="tablist" aria-label="Разделы кабинета">
+      <button class="tab" role="tab" type="button" data-tab="overview" aria-selected="true">Обзор</button>
+      <button class="tab" role="tab" type="button" data-tab="fuel" aria-selected="false">Заправки</button>
+      <button class="tab" role="tab" type="button" data-tab="service" aria-selected="false">ТО</button>
+      <button class="tab" role="tab" type="button" data-tab="analytics" aria-selected="false">Аналитика</button>
+      <button class="tab" role="tab" type="button" data-tab="report" aria-selected="false">Отчёт</button>
+    </nav>
+
+    <section class="card panel" id="panel-overview" role="tabpanel">
+      <div class="empty">
+        <h2>Обзор в разработке</h2>
+        <p>Здесь появятся последние 5 записей из заправок и ТО.</p>
+      </div>
+    </section>
+
+    <section class="card panel" id="panel-fuel" role="tabpanel" hidden>
+      <div class="empty">
+        <h2>Заправки в разработке</h2>
+        <p>Здесь будет список заправок и кнопка «Добавить».</p>
+      </div>
+    </section>
+
+    <section class="card panel" id="panel-service" role="tabpanel" hidden>
+      <div class="empty">
+        <h2>ТО в разработке</h2>
+        <p>Здесь будет список работ и кнопка «Добавить».</p>
+      </div>
+    </section>
+
+    <section class="card panel" id="panel-analytics" role="tabpanel" hidden>
+      <div class="empty">
+        <h2>Аналитика в разработке</h2>
+        <p>Здесь появятся траты за месяц и год и доля каждой категории.</p>
+      </div>
+    </section>
+
+    <section class="card panel" id="panel-report" role="tabpanel" hidden>
+      <div class="empty">
+        <h2>Отчёт в разработке</h2>
+        <p>Здесь можно будет сформировать отчёт и скачать его в Excel.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

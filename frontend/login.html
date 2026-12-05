@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AutoJournal: вход</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <main class="auth">
+    <section class="auth-brand">
+      <div class="logo">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#e5383b"/>
+          <path d="M7 21a9 9 0 1 1 18 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M16 21l4.5-6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+        <span>AutoJournal</span>
+      </div>
+
+      <div>
+        <h1>Вся история вашей машины в одном журнале</h1>
+      </div>
+
+      <ul class="facts">
+        <li>Заправки и средний расход топлива</li>
+        <li>Техобслуживание с пробегом и стоимостью</li>
+        <li>Траты за месяц и год, отчёт в Excel</li>
+      </ul>
+    </section>
+
+    <section class="auth-panel">
+      <div class="card auth-card">
+        <div class="segmented" role="tablist" aria-label="Вход или регистрация">
+          <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="form-login">Вход</button>
+          <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="form-register">Регистрация</button>
+        </div>
+
+        <form id="form-login" role="tabpanel" aria-labelledby="tab-login">
+          <div class="field">
+            <label for="login-username">Логин</label>
+            <input id="login-username" name="username" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="login-password">Пароль</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+          <p class="form-error" role="alert" hidden></p>
+          <button class="btn btn-primary" type="submit">Войти</button>
+        </form>
+
+        <form id="form-register" role="tabpanel" aria-labelledby="tab-register" hidden>
+          <div class="field">
+            <label for="reg-username">Логин</label>
+            <input id="reg-username" name="username" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="reg-email">Почта (необязательно)</label>
+            <input id="reg-email" name="email" type="email" autocomplete="email">
+          </div>
+          <div class="field">
+            <label for="reg-password">Пароль, минимум 8 символов</label>
+            <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+          <p class="form-error" role="alert" hidden></p>
+          <button class="btn btn-primary" type="submit">Создать аккаунт</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/login.js"></script>
+</body>
+</html>
