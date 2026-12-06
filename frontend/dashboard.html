@@ -8,6 +8,52 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    /* Дополнительные стили для списков и аналитики */
+    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .record-list { list-style: none; padding: 0; margin: 0; }
+    .record-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid #eee; }
+    .record-item:last-child { border-bottom: none; }
+    .record-info { display: flex; flex-direction: column; }
+    .record-date { font-size: 0.85em; color: #777; margin-top: 4px; }
+    .record-cost { font-weight: 700; font-size: 1.1em; }
+    .empty { color: #777; font-style: italic; padding: 20px 0; }
+    
+    /* Аналитика (исправленные цвета) */
+    .analytics-block { 
+      margin-bottom: 30px; 
+      background: #2a2a2a; 
+      padding: 20px; 
+      border-radius: 8px; 
+      color: #ffffff; 
+      border: 1px solid #444;
+    }
+    .analytics-block h3 { 
+      margin-top: 0; 
+      text-transform: capitalize; 
+      color: #ffffff; 
+    }
+    .analytics-total { 
+      font-size: 1.2em; 
+      margin-bottom: 15px; 
+      color: #e5383b; 
+    }
+    .analytics-total strong {
+      color: #ffffff;
+    }
+    /* Переопределяем цвета для списков внутри аналитики, чтобы они были контрастными */
+    .analytics-block .record-item { border-bottom: 1px solid #444; }
+    .analytics-block .record-info strong { color: #ffffff; }
+    .analytics-block .record-date { color: #aaaaaa; }
+    .analytics-block .record-cost { color: #ffffff; }
+
+    /* Модальные окна */
+    .modal { border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 100%; max-width: 400px; padding: 0; background: #1e1e1e; color: #fff; }
+    .modal::backdrop { background: rgba(0,0,0,0.7); }
+    .modal form { padding: 24px; }
+    .modal h3 { margin-top: 0; margin-bottom: 20px; color: #fff; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -25,12 +71,10 @@
   </header>
 
   <main class="container">
-    <!-- Шапка кабинета: автомобиль, пробег, расход -->
     <section id="vehicle" class="card vehicle" aria-live="polite">
       <p class="loading">Загружаем данные автомобиля...</p>
     </section>
 
-    <!-- Если автомобиля ещё нет -->
     <section id="add-car" class="card add-car" hidden>
       <h2>Добавьте свой автомобиль</h2>
       <p class="lead">Без него нельзя вести журнал заправок и обслуживания.</p>
@@ -60,7 +104,6 @@
       </form>
     </section>
 
-    <!-- Вкладки -->
     <nav class="tabs" role="tablist" aria-label="Разделы кабинета">
       <button class="tab" role="tab" type="button" data-tab="overview" aria-selected="true">Обзор</button>
       <button class="tab" role="tab" type="button" data-tab="fuel" aria-selected="false">Заправки</button>
@@ -70,40 +113,122 @@
     </nav>
 
     <section class="card panel" id="panel-overview" role="tabpanel">
-      <div class="empty">
-        <h2>Обзор в разработке</h2>
-        <p>Здесь появятся последние 5 записей из заправок и ТО.</p>
+      <div class="panel-head">
+        <h2>Последние 5 записей</h2>
+      </div>
+      <div id="overview-list">
+        <p class="loading">Загрузка...</p>
       </div>
     </section>
 
     <section class="card panel" id="panel-fuel" role="tabpanel" hidden>
-      <div class="empty">
-        <h2>Заправки в разработке</h2>
-        <p>Здесь будет список заправок и кнопка «Добавить».</p>
+      <div class="panel-head">
+        <h2>Заправки</h2>
+        <button class="btn btn-primary" onclick="openModal('fuel')">+ Добавить</button>
+      </div>
+      <div id="fuel-list">
+        <p class="loading">Загрузка...</p>
       </div>
     </section>
 
     <section class="card panel" id="panel-service" role="tabpanel" hidden>
-      <div class="empty">
-        <h2>ТО в разработке</h2>
-        <p>Здесь будет список работ и кнопка «Добавить».</p>
+      <div class="panel-head">
+        <h2>Техническое обслуживание</h2>
+        <button class="btn btn-primary" onclick="openModal('service')">+ Добавить</button>
+      </div>
+      <div id="service-list">
+        <p class="loading">Загрузка...</p>
       </div>
     </section>
 
     <section class="card panel" id="panel-analytics" role="tabpanel" hidden>
-      <div class="empty">
-        <h2>Аналитика в разработке</h2>
-        <p>Здесь появятся траты за месяц и год и доля каждой категории.</p>
+      <div class="panel-head">
+        <h2>Аналитика</h2>
+      </div>
+      <div id="analytics-content">
+        <p class="loading">Загрузка...</p>
       </div>
     </section>
 
     <section class="card panel" id="panel-report" role="tabpanel" hidden>
-      <div class="empty">
-        <h2>Отчёт в разработке</h2>
-        <p>Здесь можно будет сформировать отчёт и скачать его в Excel.</p>
+      <div class="panel-head">
+        <h2>Создать отчёт</h2>
+      </div>
+      <div>
+        <div class="field-row" style="margin-bottom: 20px;">
+          <div class="field">
+            <label>С даты</label>
+            <input type="date" id="report-from">
+          </div>
+          <div class="field">
+            <label>По дату</label>
+            <input type="date" id="report-to">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="downloadReport()">Скачать Excel</button>
       </div>
     </section>
   </main>
+
+  <!-- Модальное окно для Заправки -->
+  <dialog id="modal-fuel" class="modal">
+    <form id="form-fuel" method="dialog">
+      <h3>Добавить заправку</h3>
+      <div class="field">
+        <label>Дата</label>
+        <input type="date" name="date" required>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Литры</label>
+          <input type="number" step="0.01" name="liters">
+        </div>
+        <div class="field">
+          <label>Сумма (руб)</label>
+          <input type="number" step="0.01" name="cost">
+        </div>
+      </div>
+      <div class="field">
+        <label>Пробег (км)</label>
+        <input type="number" name="mileage">
+      </div>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('fuel')">Отмена</button>
+        <button type="submit" class="btn btn-primary">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Модальное окно для ТО -->
+  <dialog id="modal-service" class="modal">
+    <form id="form-service" method="dialog">
+      <h3>Добавить запись ТО</h3>
+      <div class="field">
+        <label>Дата</label>
+        <input type="date" name="date" required>
+      </div>
+      <div class="field">
+        <label>Вид работ</label>
+        <input type="text" name="work_type" required placeholder="Замена масла">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Пробег (км)</label>
+          <input type="number" name="mileage" required>
+        </div>
+        <div class="field">
+          <label>Сумма (руб)</label>
+          <input type="number" step="0.01" name="cost" required>
+        </div>
+      </div>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('service')">Отмена</button>
+        <button type="submit" class="btn btn-primary">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/dashboard.js"></script>
