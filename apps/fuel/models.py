@@ -18,7 +18,6 @@ class Refueling(models.Model):
     cost = models.DecimalField('Сумма', max_digits=10, decimal_places=2, null=True, blank=True)
     mileage = models.PositiveIntegerField('Пробег, км', null=True, blank=True)
     created_at = models.DateTimeField('Добавлено', auto_now_add=True)
-
     class Meta:
         ordering = ['-date', '-created_at']
 
