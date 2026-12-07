@@ -1,9 +1,7 @@
 from datetime import date
-from decimal import Decimal
 from io import BytesIO
 
 from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
 
 from apps.cars.models import Car
 
@@ -36,39 +34,50 @@ def collect_rows(car: Car, date_from: date | None, date_to: date | None) -> list
             for day, _, kind, text, liters, mileage, cost in rows]
 
 
-def build_report(car: Car, date_from: date | None = None,
-                 date_to: date | None = None) -> bytes:
-    """Excel-файл с операциями за период. Возвращает содержимое файла."""
-    rows = collect_rows(car, date_from, date_to)
+def build_report(car, date_from=None, date_to=None, categories=None):
+    if categories is None:
+        categories = ['fuel', 'service', 'ins', 'tax', 'tires', 'other']
+
+    rows = []
+
+    # Заправки
+    if 'fuel' in categories:
+        fuel = car.refuelings.all()
+        if date_from: fuel = fuel.filter(date__gte=date_from)
+        if date_to: fuel = fuel.filter(date__lte=date_to)
+        for r in fuel:
+            rows.append((r.date, 'Заправка', r.get_fuel_type_display(), r.liters, r.mileage, r.cost))
+
+    # ТО
+    if 'service' in categories:
+        service = car.services.all()
+        if date_from: service = service.filter(date__gte=date_from)
+        if date_to: service = service.filter(date__lte=date_to)
+        for s in service:
+            rows.append((s.date, 'ТО', s.work_type, None, s.mileage, s.cost))
+
+    expense_cats = [c for c in categories if c in ['ins', 'tax', 'tires', 'other']]
+    if expense_cats:
+        expenses = car.expenses.filter(category__in=expense_cats)
+        if date_from: expenses = expenses.filter(date__gte=date_from)
+        if date_to: expenses = expenses.filter(date__lte=date_to)
+        for e in expenses:
+            rows.append((e.date, e.get_category_display(), e.description, None, e.mileage, e.cost))
+
+    # Сортируем по дате
+    rows.sort(key=lambda x: x[0])
 
     wb = Workbook()
     ws = wb.active
     ws.title = 'Отчёт'
-
-    ws.append(HEADERS)
-    for cell in ws[1]:
-        cell.font = Font(bold=True, color='FFFFFF')
-        cell.fill = PatternFill('solid', fgColor='E5383B')
-        cell.alignment = Alignment(horizontal='center')
-
+    ws.append(['Дата', 'Тип', 'Описание', 'Литры', 'Пробег, км', 'Сумма'])
+    
     for row in rows:
-        ws.append(list(row))
-        number = ws.max_row
-        ws.cell(number, 1).number_format = 'DD.MM.YYYY'
-        ws.cell(number, 4).number_format = '0.00'
-        ws.cell(number, 6).number_format = '#,##0.00'
+        ws.append([row[0].strftime('%d.%m.%Y'), *row[1:]])
+        
+    total = sum((r[5] or 0) for r in rows)
+    ws.append(['', '', '', '', 'Итого:', total])
 
-    total = sum((row[5] for row in rows if row[5] is not None), Decimal('0'))
-    ws.append([None, None, None, None, 'Итого:', total])
-    last = ws.max_row
-    ws.cell(last, 5).font = Font(bold=True)
-    ws.cell(last, 6).font = Font(bold=True)
-    ws.cell(last, 6).number_format = '#,##0.00'
-
-    for index, width in enumerate(COLUMN_WIDTHS, start=1):
-        ws.column_dimensions[ws.cell(1, index).column_letter].width = width
-    ws.freeze_panes = 'A2'
-
-    buffer = BytesIO()
-    wb.save(buffer)
-    return buffer.getvalue()
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

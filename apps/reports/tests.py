@@ -7,6 +7,7 @@ from rest_framework.test import APITestCase
 
 from apps.cars.models import Car
 from apps.fuel.models import Refueling
+from apps.expenses.models import Expense
 from apps.service.models import ServiceRecord
 
 HEADER = ('Дата', 'Тип', 'Описание', 'Литры', 'Пробег, км', 'Сумма')
@@ -51,11 +52,11 @@ class ReportTests(APITestCase):
         self.assertEqual(rows[0], HEADER)
         self.assertEqual(len(rows), 5)  # шапка, три операции, итог
 
-        self.assertEqual(rows[1][0].date(), date(2026, 11, 5))
+        self.assertEqual(rows[1][0], '05.11.2026')
         self.assertEqual(rows[1][1:3], ('ТО', 'Масло'))
-        self.assertEqual(rows[2][0].date(), date(2026, 11, 10))
+        self.assertEqual(rows[2][0], '10.11.2026')
         self.assertEqual(rows[2][1:3], ('Заправка', 'АИ-95'))
-        self.assertEqual(rows[3][0].date(), date(2026, 11, 20))
+        self.assertEqual(rows[3][0], '20.11.2026')
 
         self.assertEqual(rows[4], (None, None, None, None, 'Итого:', 180))
 
@@ -65,7 +66,7 @@ class ReportTests(APITestCase):
 
         _, rows = self.download('?date_from=2026-11-01&date_to=2026-11-30')
         self.assertEqual(len(rows), 3)  # шапка, одна операция, итог
-        self.assertEqual(rows[1][0].date(), date(2026, 11, 10))
+        self.assertEqual(rows[1][0], '10.11.2026') 
 
     def test_empty_report_has_zero_total(self):
         _, rows = self.download()
@@ -87,3 +88,44 @@ class ReportTests(APITestCase):
         _, rows = self.download()
         self.assertEqual(len(rows), 3)
         self.assertEqual(rows[-1][5], 10)
+
+class SaleReportTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('report_user', password='pass12345')
+        self.car = Car.objects.create(
+            owner=self.user, 
+            brand='BMW', model='e36', year=1996, 
+            plate='A123AA', vin='1234567890'
+        )
+        self.client.force_authenticate(self.user)
+
+    def test_sale_report_default_categories(self):
+        """По умолчанию заправки скрыты, а ТО и страховки включены"""
+        Refueling.objects.create(car=self.car, liters=10, cost=500)
+        ServiceRecord.objects.create(car=self.car, work_type='ТО', mileage=1000, cost=1000)
+        Expense.objects.create(car=self.car, category='ins', cost=300)
+
+        resp = self.client.get('/api/reports/sale/')
+        self.assertEqual(resp.status_code, 200)
+        
+        # Должно быть 2 записи (ТО и страховка), заправка скрыта
+        self.assertEqual(resp.data['stats']['records_count'], 2)
+        self.assertEqual(resp.data['stats']['total_sum'], 1300.0)
+        self.assertEqual(resp.data['car']['plate'], 'A123AA')
+
+    def test_sale_report_filter_categories(self):
+        """Проверяем, что можно запросить только определенные категории"""
+        ServiceRecord.objects.create(car=self.car, work_type='ТО', mileage=1000, cost=1000)
+        Expense.objects.create(car=self.car, category='ins', cost=300)
+        Expense.objects.create(car=self.car, category='tax', cost=200)
+
+        # Запрашиваем только налог (tax)
+        resp = self.client.get('/api/reports/sale/?categories=tax')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['stats']['records_count'], 1)
+        self.assertEqual(resp.data['stats']['total_sum'], 200.0)
+
+    def test_sale_report_invalid_category(self):
+        """Неверная категория возвращает 400"""
+        resp = self.client.get('/api/reports/sale/?categories=invalid_cat')
+        self.assertEqual(resp.status_code, 400)
