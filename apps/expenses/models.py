@@ -17,6 +17,7 @@ class Expense(models.Model):
     mileage = models.PositiveIntegerField('Пробег, км', null=True, blank=True)
     description = models.CharField('Описание', max_length=255, blank=True)
     valid_until = models.DateField('Действует до', null=True, blank=True)
+    receipt = models.ImageField('Фото чека', upload_to='receipts/%Y/%m/', null=True, blank=True)
     created_at = models.DateTimeField('Добавлено', auto_now_add=True)
 
     class Meta:

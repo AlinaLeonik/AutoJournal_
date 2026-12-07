@@ -10,6 +10,7 @@ class ServiceRecord(models.Model):
     mileage = models.PositiveIntegerField('Пробег при замене, км')
     cost = models.DecimalField('Сумма', max_digits=10, decimal_places=2)
     comment = models.TextField('Комментарий', blank=True)
+    receipt = models.ImageField('Фото чека', upload_to='receipts/%Y/%m/', null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
