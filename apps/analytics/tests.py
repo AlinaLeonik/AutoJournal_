@@ -2,10 +2,12 @@ from django.contrib.auth.models import User
 from django.utils import timezone
 from rest_framework.test import APITestCase
 from datetime import date
+from decimal import Decimal 
 import time
 from apps.cars.models import Car
 from apps.fuel.models import Refueling
 from apps.service.models import ServiceRecord
+from apps.expenses.models import Expense
 
 
 class OverviewTests(APITestCase):
@@ -106,3 +108,67 @@ class AnalyticsTests(APITestCase):
         self.client.force_authenticate(self.user)
         resp = self.client.get('/api/analytics/?year=2026&month=11')
         self.assertEqual(resp.data['month']['total'], 10)
+
+class RecordsTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('user_records', password='pass12345')
+        self.car = Car.objects.create(owner=self.user, brand='BMW', model='e36', year=1996)
+        self.client.force_authenticate(self.user)
+
+    def test_records_include_all_types_and_sorting(self):
+        """Проверяем, что список собирает всё вместе и сортирует по дате (новые первыми)"""
+        # Создаем записи в разном порядке, но с разными датами
+        Refueling.objects.create(car=self.car, liters=10, date='2026-11-01')
+        ServiceRecord.objects.create(car=self.car, work_type='ТО', mileage=1000, cost=500, date='2026-11-02')
+        Expense.objects.create(car=self.car, category='ins', cost=300, date='2026-11-03')
+
+        resp = self.client.get('/api/records/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.data), 3)
+        
+        # Должны идти от новых к старым: ins (03), service (02), fuel (01)
+        types = [item['type'] for item in resp.data]
+        self.assertEqual(types, ['ins', 'service', 'fuel'])
+
+    def test_records_filter_by_type(self):
+        """Проверяем фильтр по типу (например, только страховки)"""
+        Refueling.objects.create(car=self.car, liters=10, date='2026-11-01')
+        Expense.objects.create(car=self.car, category='ins', cost=300, date='2026-11-03')
+        Expense.objects.create(car=self.car, category='tax', cost=100, date='2026-11-04')
+
+        # Запрашиваем только страховки (ins)
+        resp = self.client.get('/api/records/?type=ins')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.data), 1)
+        self.assertEqual(resp.data[0]['type'], 'ins')
+        self.assertEqual(resp.data[0]['cost'], Decimal('300.00'))
+
+    def test_records_pagination(self):
+        """Проверяем пагинацию (limit и offset)"""
+        # Создаем 5 записей
+        for i in range(5):
+            Refueling.objects.create(car=self.car, liters=10, date=f'2026-11-0{i+1}')
+
+        # Берем первые 2
+        resp = self.client.get('/api/records/?limit=2&offset=0')
+        self.assertEqual(len(resp.data), 2)
+        self.assertEqual(resp.data[0]['date'], date(2026, 11, 5)) # самая новая
+
+        # Берем следующие 2
+        resp = self.client.get('/api/records/?limit=2&offset=2')
+        self.assertEqual(len(resp.data), 2)
+        self.assertEqual(resp.data[0]['date'], date(2026, 11, 3))
+
+    def test_overview_includes_expenses(self):
+        """Проверяем, что Обзор теперь показывает и траты (Expense)"""
+        Refueling.objects.create(car=self.car, liters=10, date='2026-11-01')
+        # Создаем страховку. Она должна попасть в обзор, хотя это не заправка и не ТО.
+        Expense.objects.create(car=self.car, category='ins', cost=300, date='2026-11-03')
+
+        resp = self.client.get('/api/overview/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.data), 2)
+        
+        # В обзоре тоже новые первыми
+        self.assertEqual(resp.data[0]['type'], 'ins')
+        self.assertEqual(resp.data[1]['type'], 'fuel')

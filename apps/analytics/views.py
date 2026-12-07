@@ -1,60 +1,41 @@
 from decimal import Decimal
-
 from django.db.models import Sum
 from django.utils import timezone
-
 from rest_framework.exceptions import ValidationError
-from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.cars.models import Car
-from apps.cars.utils import get_current_car 
+from apps.cars.utils import get_current_car
+from .records import get_unified_records
 
 LIMIT = 5
 
 
 class OverviewView(APIView):
-    """Последние 5 записей из заправок и ТО: GET /api/overview/"""
+    """Последние 5 записей из всех таблиц: GET /api/overview/"""
 
     def get(self, request):
-        car = get_current_car(request.user) 
-
-        items = []
-
-        for r in car.refuelings.order_by('-created_at')[:LIMIT]:
-            items.append({
-                'type': 'fuel',
-                'id': r.id,
-                'title': f'Заправка {r.get_fuel_type_display()}'.strip(),
-                'date': r.date,
-                'created_at': r.created_at,
-                'liters': r.liters,
-                'cost': r.cost,
-                'mileage': r.mileage,
-            })
-
-        for s in car.services.order_by('-created_at')[:LIMIT]:
-            items.append({
-                'type': 'service',
-                'id': s.id,
-                'title': s.work_type,
-                'date': s.date,
-                'created_at': s.created_at,
-                'liters': None,
-                'cost': s.cost,
-                'mileage': s.mileage,
-            })
-
-        items.sort(key=lambda item: item['created_at'], reverse=True)
-        return Response(items[:LIMIT])
+        car = get_current_car(request.user)
+        records = get_unified_records(car, record_type='all', limit=5, offset=0)
+        return Response(records)
 
 
-def get_user_car(user):
-    try:
-        return user.car
-    except Car.DoesNotExist:
-        raise NotFound('Автомобиль ещё не добавлен')
+class RecordsView(APIView):
+    """Единый список записей с фильтрами: GET /api/records/?type=all&limit=50&offset=0"""
+
+    def get(self, request):
+        car = get_current_car(request.user)
+        
+        record_type = request.query_params.get('type', 'all')
+        
+        try:
+            limit = int(request.query_params.get('limit', 50))
+            offset = int(request.query_params.get('offset', 0))
+        except ValueError:
+            raise ValidationError('Параметры limit и offset должны быть числами')
+
+        records = get_unified_records(car, record_type, limit, offset)
+        return Response(records)
 
 
 def parse_int(value, name, minimum, maximum):
@@ -71,6 +52,8 @@ def summarize(car, **date_filter):
     """Сумма трат и доля каждой категории за период."""
     fuel = car.refuelings.filter(**date_filter).aggregate(s=Sum('cost'))['s'] or Decimal('0')
     service = car.services.filter(**date_filter).aggregate(s=Sum('cost'))['s'] or Decimal('0')
+    # TODO: Добавить расходы (expenses) из D2 в эту сумму, когда будем делать D6
+    
     total = fuel + service
 
     def percent(value):
@@ -89,7 +72,7 @@ class AnalyticsView(APIView):
     """Траты за месяц и за год: GET /api/analytics/?year=2026&month=11"""
 
     def get(self, request):
-        car = get_current_car(request.user) 
+        car = get_current_car(request.user)
         today = timezone.localdate()
         year = parse_int(request.query_params.get('year', today.year), 'year', 2000, 2100)
         month = parse_int(request.query_params.get('month', today.month), 'month', 1, 12)
