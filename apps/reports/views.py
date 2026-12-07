@@ -7,6 +7,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.views import APIView
 
 from apps.cars.models import Car
+from apps.cars.utils import get_current_car
 from .generators import build_report
 
 XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -29,7 +30,7 @@ class ReportView(APIView):
 
     def get(self, request):
         try:
-            car = request.user.car
+            car = get_current_car(request.user)
         except Car.DoesNotExist:
             raise NotFound('Автомобиль ещё не добавлен')
 

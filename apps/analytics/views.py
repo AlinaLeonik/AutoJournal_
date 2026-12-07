@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.cars.models import Car
+from apps.cars.utils import get_current_car 
 
 LIMIT = 5
 
@@ -17,7 +18,7 @@ class OverviewView(APIView):
     """Последние 5 записей из заправок и ТО: GET /api/overview/"""
 
     def get(self, request):
-        car = get_user_car(request.user)
+        car = get_current_car(request.user) 
 
         items = []
 
@@ -88,7 +89,7 @@ class AnalyticsView(APIView):
     """Траты за месяц и за год: GET /api/analytics/?year=2026&month=11"""
 
     def get(self, request):
-        car = get_user_car(request.user)
+        car = get_current_car(request.user) 
         today = timezone.localdate()
         year = parse_int(request.query_params.get('year', today.year), 'year', 2000, 2100)
         month = parse_int(request.query_params.get('month', today.month), 'month', 1, 12)

@@ -1,6 +1,7 @@
 from rest_framework import viewsets
 from .models import ServiceRecord
 from .serializers import ServiceRecordSerializer
+from apps.cars.utils import get_current_car
 
 
 class ServiceRecordViewSet(viewsets.ModelViewSet):
@@ -10,4 +11,5 @@ class ServiceRecordViewSet(viewsets.ModelViewSet):
         return ServiceRecord.objects.filter(car__owner=self.request.user)
 
     def perform_create(self, serializer):
-        serializer.save(car=self.request.user.car)
+        car = get_current_car(self.request.user)
+        serializer.save(car=car)
