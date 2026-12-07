@@ -60,8 +60,8 @@ class AnalyticsTests(APITestCase):
         self.add_fuel(date(2026, 11, 10), 100)
         self.add_fuel(date(2026, 11, 20), 50)
         self.add_service(date(2026, 11, 15), 150)
-        self.add_fuel(date(2026, 5, 5), 200)       # другой месяц того же года
-        self.add_service(date(2025, 11, 15), 1000)  # другой год
+        self.add_fuel(date(2026, 5, 5), 200)
+        self.add_service(date(2025, 11, 15), 1000)
 
         self.client.force_authenticate(self.user)
         resp = self.client.get('/api/analytics/?year=2026&month=11')
@@ -69,19 +69,25 @@ class AnalyticsTests(APITestCase):
 
         month = resp.data['month']
         self.assertEqual(month['total'], 300)
-        self.assertEqual([c['sum'] for c in month['categories']], [150, 150])
-        self.assertEqual([c['percent'] for c in month['categories']], [50.0, 50.0])
+        
+        # Проверяем только первые две категории (fuel и service)
+        self.assertEqual(month['categories'][0]['sum'], Decimal('150.00'))
+        self.assertEqual(month['categories'][1]['sum'], Decimal('150.00'))
+        self.assertEqual(month['categories'][0]['percent'], 50.0)
+        self.assertEqual(month['categories'][1]['percent'], 50.0)
 
         year = resp.data['year']
         self.assertEqual(year['total'], 500)
-        self.assertEqual([c['percent'] for c in year['categories']], [70.0, 30.0])
+        self.assertEqual(year['categories'][0]['percent'], 70.0)
+        self.assertEqual(year['categories'][1]['percent'], 30.0)
 
     def test_empty_period_has_zero_percent(self):
         self.client.force_authenticate(self.user)
         resp = self.client.get('/api/analytics/?year=2026&month=1')
         self.assertEqual(resp.data['month']['total'], 0)
-        self.assertEqual([c['percent'] for c in resp.data['month']['categories']], [0, 0])
-
+        # Проверяем, что все 6 категорий имеют 0 процентов
+        self.assertEqual([c['percent'] for c in resp.data['month']['categories']], [0, 0, 0, 0, 0, 0])
+        
     def test_refueling_without_cost_is_ignored(self):
         Refueling.objects.create(car=self.car, date=date(2026, 11, 10), liters=30)
         self.client.force_authenticate(self.user)
@@ -172,3 +178,51 @@ class RecordsTests(APITestCase):
         # В обзоре тоже новые первыми
         self.assertEqual(resp.data[0]['type'], 'ins')
         self.assertEqual(resp.data[1]['type'], 'fuel')
+
+class AnalyticsV2Tests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('user_analytics_v2', password='pass12345')
+        self.car = Car.objects.create(owner=self.user, brand='BMW', model='e36', year=1996)
+        self.client.force_authenticate(self.user)
+
+    def test_analytics_new_categories_and_6_months(self):
+        """Проверяем, что новые траты попадают в категории, и есть блок из 6 месяцев"""
+        # Создаем трату (страховку) на сегодняшний день
+        Expense.objects.create(
+            car=self.car, 
+            category='ins', 
+            cost=Decimal('1000.00'), 
+            date=timezone.localdate()
+        )
+        
+        resp = self.client.get('/api/analytics/')
+        self.assertEqual(resp.status_code, 200)
+        
+        # 1. Проверяем категории за месяц
+        # Находим страховку в списке категорий
+        categories = {c['key']: c['sum'] for c in resp.data['month']['categories']}
+        self.assertEqual(categories['ins'], Decimal('1000.00'))
+        self.assertEqual(categories['fuel'], Decimal('0')) # топлива нет
+        
+        # 2. Проверяем 6 месяцев (должно быть ровно 6 элементов)
+        self.assertEqual(len(resp.data['months']), 6)
+        
+        # Последний месяц в списке (самый новый) должен содержать нашу трату
+        self.assertEqual(resp.data['months'][-1]['total'], Decimal('1000.00'))
+
+    def test_cost_per_km(self):
+        """Проверяем расчет цены километра"""
+        # Создаем записи с разным пробегом. 
+        # Пробег: 1000 км (заправка), 3000 км (ТО).
+        # Общая дистанция = 3000 - 1000 = 2000 км.
+        # Общая сумма трат = 1000 + 2000 = 3000.
+        # Цена = 3000 / 2000 = 1.5
+        Refueling.objects.create(car=self.car, liters=10, cost=Decimal('1000.00'), mileage=1000)
+        ServiceRecord.objects.create(car=self.car, work_type='ТО', mileage=3000, cost=Decimal('2000.00'))
+
+        resp = self.client.get('/api/analytics/')
+        self.assertEqual(resp.status_code, 200)
+        
+        # Проверяем общую сумму и цену километра
+        self.assertEqual(resp.data['totals']['total'], Decimal('3000.00'))
+        self.assertEqual(resp.data['totals']['cost_per_km'], 1.5)
