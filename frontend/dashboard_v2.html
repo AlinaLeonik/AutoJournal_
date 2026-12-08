@@ -172,6 +172,15 @@
       <button onclick="openSaleReport()" class="btn" style="width: 100%; margin-bottom: 10px; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); padding: 15px; text-align: left;">
         📄 Отчёт для продажи
       </button>
+      
+      <button onclick="exportCSV()" class="btn" style="width: 100%; margin-bottom: 10px; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); padding: 15px; text-align: left;">
+        📥 Экспорт в CSV
+      </button>
+      <label class="btn" style="width: 100%; margin-bottom: 10px; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); padding: 15px; text-align: left; cursor: pointer; display: block; box-sizing: border-box;">
+        📤 Импорт из CSV
+        <input type="file" id="import-csv-input" accept=".csv" style="display: none;" onchange="importCSV(this)">
+      </label>
+
       <button onclick="toggleTheme()" class="btn" style="width: 100%; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); padding: 15px; text-align: left;">
         🌓 Переключить тему
       </button>

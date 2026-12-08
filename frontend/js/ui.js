@@ -446,3 +446,70 @@ async function downloadSaleReportExcel() {
         showToast('Ошибка: ' + err.message);
     }
 }
+
+
+// ==========================================
+// 6. ЭКСПОРТ И ИМПОРТ CSV (E8)
+// ==========================================
+
+async function exportCSV() {
+    showToast('Формируем файл...');
+    try {
+        const token = Auth.getAccess();
+        const resp = await fetch('/api/export/csv/', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!resp.ok) throw new Error('Ошибка сервера');
+
+        const blob = await resp.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'autojournal_export.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(a.href);
+        showToast('Файл успешно скачан!');
+    } catch (err) {
+        showToast('Ошибка экспорта: ' + err.message);
+    }
+}
+
+async function importCSV(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    showToast('Загружаем данные...');
+    
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        const token = Auth.getAccess();
+        const resp = await fetch('/api/import/csv/', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: formData
+        });
+
+        const data = await resp.json();
+
+        if (resp.ok) {
+            if (data.errors && data.errors.length > 0) {
+                showToast(`Импортировано: ${data.imported}. Ошибок: ${data.errors.length}`);
+                console.error("Ошибки импорта:", data.errors);
+            } else {
+                showToast(`Успешно импортировано записей: ${data.imported}`);
+            }
+            loadRecords(currentFilter); // Обновляем список
+        } else {
+            const errMsg = data.file ? data.file.join(', ') : 'Ошибка импорта';
+            showToast('Ошибка: ' + errMsg);
+        }
+    } catch (err) {
+        showToast('Ошибка сети при импорте');
+    } finally {
+        input.value = ''; // Сбрасываем input, чтобы можно было загрузить тот же файл снова
+    }
+}
