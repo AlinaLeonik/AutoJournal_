@@ -2,6 +2,7 @@ from datetime import date
 from io import BytesIO
 
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from openpyxl import load_workbook
 from rest_framework.test import APITestCase
 
@@ -129,3 +130,82 @@ class SaleReportTests(APITestCase):
         """Неверная категория возвращает 400"""
         resp = self.client.get('/api/reports/sale/?categories=invalid_cat')
         self.assertEqual(resp.status_code, 400)
+
+class ExportCSVTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('csv_user', password='pass12345')
+        self.car = Car.objects.create(owner=self.user, brand='BMW', model='e36', year=1996)
+        self.client.force_authenticate(self.user)
+
+    def test_export_csv_format(self):
+        """Проверяем, что файл создается с нужными заголовками и данными"""
+        Refueling.objects.create(car=self.car, liters=10, cost=500, mileage=1000, date='2026-11-01')
+        
+        resp = self.client.get('/api/export/csv/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('attachment; filename="autojournal_export.csv"', resp['Content-Disposition'])
+        
+        # Читаем CSV из ответа (utf-8-sig нужен для правильного чтения)
+        content = resp.content.decode('utf-8-sig')
+        lines = content.strip().replace('\r\n', '\n').split('\n')
+        
+        # Проверяем заголовки
+        self.assertEqual(lines[0], 'date;type;sum;km;liters;note')
+        # Проверяем, что запись попала в файл
+        self.assertIn('01.11.2026;fuel;500.00;1000;10.00;', lines[1])
+
+    def test_export_csv_protects_against_excel_formulas(self):
+        """Проверяем, что опасные символы экранируются"""
+        # Создаем запись с описанием, начинающимся на =
+        Expense.objects.create(
+            car=self.car, category='other', cost=100, 
+            description='=SUM(A1:A10)', date='2026-11-01'
+        )
+        
+        resp = self.client.get('/api/export/csv/')
+        content = resp.content.decode('utf-8-sig')
+        
+        # В файле должно быть '=SUM..., а не =SUM...
+        self.assertIn("'=SUM(A1:A10)", content)
+
+class ImportCSVTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('import_user', password='pass12345')
+        self.car = Car.objects.create(owner=self.user, brand='BMW', model='e36', year=1996)
+        self.client.force_authenticate(self.user)
+
+    def test_import_csv_success(self):
+        """Проверяем, что правильный CSV загружается"""
+        csv_content = (
+            "date;type;sum;km;liters;note\n"
+            "01.11.2026;fuel;500.00;1000;10.00;АИ-95\n"
+            "05.11.2026;service;300.00;2000;;Замена масла\n"
+            "10.11.2026;ins;200.00;;;Страховка\n"
+        )
+        file = SimpleUploadedFile("test.csv", csv_content.encode('utf-8'), content_type="text/csv")
+        
+        resp = self.client.post('/api/import/csv/', {'file': file}, format='multipart')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['imported'], 3)
+        self.assertEqual(len(resp.data['errors']), 0)
+
+        self.assertEqual(Refueling.objects.count(), 1)
+        self.assertEqual(ServiceRecord.objects.count(), 1)
+        self.assertEqual(Expense.objects.count(), 1)
+        
+        expense = Expense.objects.first()
+        self.assertEqual(expense.category, 'ins')
+
+    def test_import_csv_handles_errors(self):
+        """Проверяем, что битые строки пропускаются, а хорошие загружаются"""
+        csv_content = (
+            "date;type;sum;km;liters;note\n"
+            "01.11.2026;fuel;500.00;1000;10.00;Хорошая строка\n"
+            "битая_дата;fuel;500;1000;10;Плохая строка\n"
+        )
+        file = SimpleUploadedFile("test.csv", csv_content.encode('utf-8'), content_type="text/csv")
+        
+        resp = self.client.post('/api/import/csv/', {'file': file}, format='multipart')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['imported'], 1)
+        self.assertEqual(len(resp.data['errors']), 1) # Одна ошибка
