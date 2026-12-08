@@ -110,6 +110,11 @@
     .record-title { font-weight: 600; font-size: 16px; }
     .record-meta { font-size: 13px; color: var(--text-muted); }
     .record-amount { font-weight: 700; font-size: 16px; color: var(--primary); }
+
+    /* Аналитика */
+    .stat-card { background: var(--card-bg); padding: 15px; border-radius: 12px; border: 1px solid var(--border); }
+    .stat-label { font-size: 12px; color: var(--text-muted); }
+    .stat-value { font-size: 20px; font-weight: bold; margin-top: 5px; }
   </style>
 </head>
 <body>
@@ -139,11 +144,43 @@
       </div>
     </div>
 
-    <div id="screen-analytics" class="screen"><h2>Аналитика</h2></div>
-    
+    <!-- Экран Аналитика -->
+    <div id="screen-analytics" class="screen">
+      <h2>Аналитика</h2>
+
+      <!-- Карточки с цифрами -->
+      <div class="stats-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
+        <div class="stat-card">
+          <div class="stat-label">Всего потрачено</div>
+          <div id="stat-total" class="stat-value">0 BYN</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Цена километра</div>
+          <div id="stat-cost-km" class="stat-value">0 BYN/км</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Средний расход</div>
+          <div id="stat-avg-consumption" class="stat-value">0 л/100км</div>
+        </div>
+      </div>
+
+      <!-- График за 6 месяцев -->
+      <h3 style="margin-bottom: 10px;">Расходы за 6 месяцев</h3>
+      <div id="chart-container" style="background: var(--card-bg); padding: 15px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 20px; overflow-x: auto;">
+        <p class="loading">Загрузка графика...</p>
+      </div>
+
+      <!-- Категории -->
+      <h3 style="margin-bottom: 10px;">По категориям</h3>
+      <div id="categories-container" style="background: var(--card-bg); padding: 15px; border-radius: 12px; border: 1px solid var(--border);">
+        <p class="loading">Загрузка категорий...</p>
+      </div>
+    </div>
+
+    <!-- Экран Ещё -->
     <div id="screen-more" class="screen">
       <h2>Ещё</h2>
-      <button onclick="toggleTheme()" class="btn">Переключить тему</button>
+      <button onclick="toggleTheme()" class="btn" style="margin-bottom: 10px;">Переключить тему</button>
     </div>
   </main>
 
