@@ -93,6 +93,23 @@
     }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes fadeOut { to { opacity: 0; transform: translateY(-10px); } }
+
+    /* Чипы и Карточки */
+    .chip {
+      padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border);
+      background: var(--card-bg); color: var(--text); cursor: pointer; white-space: nowrap;
+    }
+    .chip.active { background: var(--primary); color: white; border-color: var(--primary); }
+    
+    .record-card {
+      background: var(--card-bg); padding: 15px; border-radius: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      border: 1px solid var(--border);
+    }
+    .record-info { display: flex; flex-direction: column; gap: 4px; }
+    .record-title { font-weight: 600; font-size: 16px; }
+    .record-meta { font-size: 13px; color: var(--text-muted); }
+    .record-amount { font-weight: 700; font-size: 16px; color: var(--primary); }
   </style>
 </head>
 <body>
@@ -100,8 +117,30 @@
   <!-- Экраны -->
   <main>
     <div id="screen-overview" class="screen active"><h2>Обзор</h2></div>
-    <div id="screen-records" class="screen"><h2>Записи</h2></div>
+    
+    <!-- Экран Записи -->
+    <div id="screen-records" class="screen">
+      <h2>Записи</h2>
+      
+      <!-- Чипы фильтров -->
+      <div class="chips" id="record-filters" style="display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px;">
+        <button class="chip active" data-type="all">Все</button>
+        <button class="chip" data-type="service">ТО</button>
+        <button class="chip" data-type="fuel">Заправки</button>
+        <button class="chip" data-type="ins">Страховка</button>
+        <button class="chip" data-type="tax">Налог</button>
+        <button class="chip" data-type="tires">Шины</button>
+        <button class="chip" data-type="other">Другое</button>
+      </div>
+
+      <!-- Список записей -->
+      <div id="records-list" style="display: flex; flex-direction: column; gap: 10px;">
+        <p class="loading">Загрузка...</p>
+      </div>
+    </div>
+
     <div id="screen-analytics" class="screen"><h2>Аналитика</h2></div>
+    
     <div id="screen-more" class="screen">
       <h2>Ещё</h2>
       <button onclick="toggleTheme()" class="btn">Переключить тему</button>
@@ -129,17 +168,82 @@
     </button>
   </nav>
 
-  <!-- Шторка -->
+  <!-- Шторка (Форма добавления) -->
   <div class="sheet-overlay" id="overlay" onclick="closeSheet()"></div>
   <div class="sheet" id="sheet">
     <h3 style="margin-top:0;">Новая запись</h3>
-    <p>Здесь будет форма добавления (E3).</p>
-    <button class="btn btn-primary" onclick="closeSheet()">Закрыть</button>
+    
+    <form id="form-add-record" style="display: flex; flex-direction: column; gap: 15px;">
+      <!-- Выбор типа -->
+      <div class="field">
+        <label>Тип записи</label>
+        <select name="type" id="form-type" style="width: 100%; padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border);">
+          <option value="fuel">Заправка</option>
+          <option value="service">ТО</option>
+          <option value="ins">Страховка</option>
+          <option value="tax">Налог</option>
+          <option value="tires">Шины</option>
+          <option value="other">Другое</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Дата</label>
+        <input type="date" name="date" required style="width: 100%; padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border);">
+      </div>
+
+      <!-- Поля, которые зависят от типа -->
+      <div id="field-service" style="display: none;">
+        <label>Вид работ</label>
+        <input type="text" name="work_type" placeholder="Замена масла" style="width: 100%; padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border);">
+      </div>
+
+      <div class="field-row" style="display: flex; gap: 10px;">
+        <div class="field" style="flex: 1;">
+          <label>Сумма (BYN)</label>
+          <input type="number" step="0.01" name="cost" style="width: 100%; padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border);">
+        </div>
+        <div class="field" style="flex: 1;">
+          <label>Пробег (км)</label>
+          <input type="number" name="mileage" style="width: 100%; padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border);">
+        </div>
+      </div>
+
+      <!-- Поля для Заправки -->
+      <div id="field-fuel" style="display: flex; gap: 10px;">
+        <div class="field" style="flex: 1;">
+          <label>Литры</label>
+          <input type="number" step="0.01" name="liters" style="width: 100%; padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border);">
+        </div>
+      </div>
+
+      <!-- Поля для Страховки/Налога -->
+      <div id="field-valid-until" style="display: none;">
+        <label>Действует до</label>
+        <input type="date" name="valid_until" style="width: 100%; padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border);">
+      </div>
+
+      <div class="field">
+        <label>Описание</label>
+        <input type="text" name="description" placeholder="Комментарий" style="width: 100%; padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border);">
+      </div>
+
+      <div class="field">
+        <label>Фото чека</label>
+        <input type="file" name="receipt" accept="image/*" style="width: 100%;">
+      </div>
+
+      <div class="modal-actions" style="margin-top: 20px;">
+        <button type="button" class="btn" onclick="closeSheet()">Отмена</button>
+        <button type="submit" class="btn btn-primary">Сохранить</button>
+      </div>
+    </form>
   </div>
 
   <!-- Toast контейнер -->
   <div class="toast-container" id="toasts"></div>
 
+  <script src="/static/js/api.js"></script>
   <script src="/static/js/ui.js"></script>
 </body>
 </html>
