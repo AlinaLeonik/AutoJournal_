@@ -45,7 +45,7 @@ function toggleTheme() {
     showToast(`Тема изменена на ${newTheme === 'dark' ? 'тёмную' : 'светлую'}`);
 }
 
-const savedTheme = localStorage.getItem('theme') || 'dark';
+const savedTheme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
 document.documentElement.setAttribute('data-theme', savedTheme);
 
 function showToast(message) {
