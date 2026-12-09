@@ -95,6 +95,11 @@ function renderRecords(records) {
 
         const card = document.createElement('div');
         card.className = 'record-card';
+        
+        // Делаем карточку кликабельной
+        card.style.cursor = 'pointer';
+        card.onclick = () => confirmDelete(r.type, r.id, r.title);
+
         card.innerHTML = `
             <div class="record-info">
                 <span class="record-title">${typeTitles[r.type] || r.type} ${r.has_receipt ? '📎' : ''}</span>
@@ -511,5 +516,38 @@ async function importCSV(input) {
         showToast('Ошибка сети при импорте');
     } finally {
         input.value = ''; // Сбрасываем input, чтобы можно было загрузить тот же файл снова
+    }
+}
+
+// ==========================================
+// 7. УДАЛЕНИЕ ЗАПИСИ
+// ==========================================
+
+async function confirmDelete(type, id, title) {
+    // Спрашиваем подтверждение у пользователя
+    const isConfirmed = confirm(`Удалить запись "${title || 'без названия'}"?`);
+    if (!isConfirmed) return;
+
+    // Определяем, на какой адрес отправлять DELETE
+    let url = '';
+    if (type === 'fuel') url = `/api/refuelings/${id}/`;
+    else if (type === 'service') url = `/api/service-records/${id}/`;
+    else url = `/api/expenses/${id}/`;
+
+    try {
+        const token = Auth.getAccess();
+        const resp = await fetch(url, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (resp.ok || resp.status === 204) {
+            showToast('Запись удалена');
+            loadRecords(currentFilter); // Обновляем список
+        } else {
+            showToast('Ошибка при удалении');
+        }
+    } catch (err) {
+        showToast('Ошибка сети');
     }
 }
