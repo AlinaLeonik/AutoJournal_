@@ -1,12 +1,15 @@
 from decimal import Decimal
+from datetime import date
 
 from django.contrib.auth.models import User
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.fuel.models import Refueling
 from apps.service.models import ServiceRecord
+from apps.expenses.models import Expense
 from .models import Car
-from .services import get_avg_consumption, get_current_mileage
+from .services import get_avg_consumption, get_current_mileage, get_year_total
 
 
 class CarApiTests(APITestCase):
@@ -90,3 +93,38 @@ class ServicesTests(APITestCase):
         Refueling.objects.create(car=self.car, mileage=100000, liters=40)
         Refueling.objects.create(car=self.car, liters=35)
         self.assertIsNone(get_avg_consumption(self.car))
+
+
+class MileageAndYearTotalTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('alina', password='pass12345')
+        self.car = Car.objects.create(
+            owner=self.user, brand='BMW', model='e36', year=1996, start_mileage=50000
+        )
+
+    def test_mileage_includes_expenses(self):
+        Expense.objects.create(
+            car=self.car, category='ins', date=date(2026, 5, 1), cost=10, mileage=120000
+        )
+        self.assertEqual(get_current_mileage(self.car), 120000)
+
+    def test_year_total_sums_all_tables_for_year(self):
+        year = timezone.localdate().year
+        Refueling.objects.create(car=self.car, date=date(year, 3, 1), cost=100)
+        ServiceRecord.objects.create(
+            car=self.car, date=date(year, 4, 1), work_type='Масло', mileage=1, cost=50
+        )
+        Expense.objects.create(car=self.car, category='ins', date=date(year, 5, 1), cost=30)
+        Expense.objects.create(car=self.car, category='tax', date=date(year - 1, 5, 1), cost=999)
+        self.assertEqual(get_year_total(self.car, year), Decimal('180'))
+
+    def test_year_total_is_zero_without_records(self):
+        self.assertEqual(get_year_total(self.car, 2026), Decimal('0'))
+
+    def test_header_has_year_total(self):
+        year = timezone.localdate().year
+        Refueling.objects.create(car=self.car, date=date(year, 3, 1), cost=100)
+        self.client.force_authenticate(self.user)
+        resp = self.client.get('/api/car/header/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Decimal(resp.data['year_total']), Decimal('100'))

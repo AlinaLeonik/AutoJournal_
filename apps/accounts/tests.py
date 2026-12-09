@@ -65,3 +65,12 @@ class AuthTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
         # машины у пользователя нет, значит 404: доступ есть, но данных нет
         self.assertEqual(self.client.get('/api/car/').status_code, 404)
+
+    def test_me_returns_username(self):
+        tokens = self.get_tokens()
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        resp = self.client.get('/api/auth/me/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['username'], 'alina')
+        self.client.credentials()
+        self.assertEqual(self.client.get('/api/auth/me/').status_code, 401)

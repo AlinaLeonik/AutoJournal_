@@ -20,3 +20,13 @@ class LogoutView(APIView):
         except (KeyError, TokenError):
             return Response({'detail': 'Неверный токен'}, status=status.HTTP_400_BAD_REQUEST)
         return Response(status=status.HTTP_205_RESET_CONTENT)
+
+
+class MeView(APIView):
+    """Кто вошёл: GET /api/auth/me/"""
+
+    def get(self, request):
+        return Response({
+            'username': request.user.username,
+            'email': request.user.email,
+        })

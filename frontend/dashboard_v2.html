@@ -115,12 +115,36 @@
     .stat-card { background: var(--card-bg); padding: 15px; border-radius: 12px; border: 1px solid var(--border); }
     .stat-label { font-size: 12px; color: var(--text-muted); }
     .stat-value { font-size: 20px; font-weight: bold; margin-top: 5px; }
+
+    /* Обзор, меню и форма автомобиля */
+    .ov-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    .ov-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .car-title { font-size: 22px; font-weight: 800; color: var(--primary); overflow-wrap: anywhere; }
+    .car-sub { color: var(--text-muted); font-size: 13px; margin-top: 4px; overflow-wrap: anywhere; }
+    .icon-btn { background: none; border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; flex: none; }
+    .stats-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; text-align: center; }
+    .stat-num { font-size: 18px; font-weight: 800; color: var(--primary); }
+    .stat-cap { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .ov-note { font-size: 12px; color: var(--text-muted); margin-top: 12px; }
+    .ov-h { margin: 0 0 8px; font-size: 18px; }
+    .ov-total { color: var(--primary); }
+    .row-line { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .row-line:last-child { border-bottom: 0; }
+    .mu { color: var(--text-muted); font-size: 14px; margin: 0; }
+    .menu-btn { display: block; box-sizing: border-box; width: 100%; margin-bottom: 10px; padding: 15px; text-align: left; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; font: inherit; }
+    .sheet .field { margin-bottom: 0; }
+    .sheet input.in { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+    .sheet .hint { font-size: 12px; color: var(--text-muted); margin: 0; }
   </style>
 </head>
 <body>
 
   <main>
-    <div id="screen-overview" class="screen active"><h2>Обзор</h2></div>
+    <!-- Экран Обзор -->
+    <div id="screen-overview" class="screen active">
+      <h2>Обзор</h2>
+      <div id="overview-content"><p class="loading">Загрузка...</p></div>
+    </div>
     
     <!-- Экран Записи -->
     <div id="screen-records" class="screen">
@@ -168,22 +192,16 @@
 
     <!-- Экран Ещё -->
     <div id="screen-more" class="screen">
-      <h2>Ещё</h2>
-      <button onclick="openSaleReport()" class="btn" style="width: 100%; margin-bottom: 10px; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); padding: 15px; text-align: left;">
-        📄 Отчёт для продажи
-      </button>
-      
-      <button onclick="exportCSV()" class="btn" style="width: 100%; margin-bottom: 10px; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); padding: 15px; text-align: left;">
-        📥 Экспорт в CSV
-      </button>
-      <label class="btn" style="width: 100%; margin-bottom: 10px; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); padding: 15px; text-align: left; cursor: pointer; display: block; box-sizing: border-box;">
+      <h2 id="more-greeting">Ещё</h2>
+      <button onclick="openCarSheet('edit')" class="menu-btn">🚗 Мой автомобиль</button>
+      <button onclick="openSaleReport()" class="menu-btn">📄 Отчёт для продажи</button>
+      <button onclick="exportCSV()" class="menu-btn">📥 Экспорт в CSV</button>
+      <label class="menu-btn">
         📤 Импорт из CSV
         <input type="file" id="import-csv-input" accept=".csv" style="display: none;" onchange="importCSV(this)">
       </label>
-
-      <button onclick="toggleTheme()" class="btn" style="width: 100%; background: var(--card-bg); color: var(--text); border: 1px solid var(--border); padding: 15px; text-align: left;">
-        🌓 Переключить тему
-      </button>
+      <button onclick="toggleTheme()" class="menu-btn">🌓 Переключить тему</button>
+      <button onclick="logout()" class="menu-btn">🚪 Выйти</button>
     </div>
   </main>
 
@@ -302,9 +320,58 @@
     </div>
   </div>
 
+  <!-- Шторка: автомобиль -->
+  <div class="sheet-overlay" id="car-overlay" onclick="closeCarSheet()"></div>
+  <div class="sheet" id="car-sheet">
+    <h3 id="car-sheet-title" style="margin-top:0;">Мой автомобиль</h3>
+    <form id="form-car" style="display: flex; flex-direction: column; gap: 15px;">
+      <div class="field-row">
+        <div class="field">
+          <label for="car-brand">Марка</label>
+          <input class="in" id="car-brand" name="brand" placeholder="BMW" required>
+        </div>
+        <div class="field">
+          <label for="car-model">Модель</label>
+          <input class="in" id="car-model" name="model" placeholder="e36" required>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="car-year">Год выпуска</label>
+          <input class="in" id="car-year" name="year" type="number" min="1900" max="2100" placeholder="1996" required>
+        </div>
+        <div class="field">
+          <label for="car-plate">Госномер</label>
+          <input class="in" id="car-plate" name="plate" maxlength="15" placeholder="1234 AB-7">
+        </div>
+      </div>
+      <div class="field">
+        <label for="car-vin">VIN</label>
+        <input class="in" id="car-vin" name="vin" maxlength="17" placeholder="17 символов">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="car-start-mileage">Начальный пробег, км</label>
+          <input class="in" id="car-start-mileage" name="start_mileage" type="number" min="0">
+        </div>
+        <div class="field">
+          <label for="car-interval">Интервал ТО, км</label>
+          <input class="in" id="car-interval" name="service_interval" type="number" min="1">
+        </div>
+      </div>
+      <p class="hint">Текущий пробег считается сам: берётся наибольший из начального и пробегов в ваших записях.</p>
+      <p class="form-error" id="car-error" role="alert" hidden></p>
+      <div style="display: flex; gap: 10px;">
+        <button type="button" class="btn" style="flex: 1;" onclick="closeCarSheet()">Отмена</button>
+        <button type="submit" class="btn btn-primary" style="flex: 1;">Сохранить</button>
+      </div>
+    </form>
+  </div>
+
   <div class="toast-container" id="toasts"></div>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/ui.js"></script>
+  <script src="/static/js/overview.js"></script>
 </body>
 </html>
