@@ -240,3 +240,107 @@ button, input { font: inherit; color: inherit; }
   .consumption { line-height: 50px; font-size: 30px; }
   .field-row { grid-template-columns: 1fr; }
 }
+/* Карточки записей */
+.record-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+}
+
+.record-info {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.record-title {
+    font-weight: 600;
+    color: var(--text);
+}
+
+.record-meta {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.record-amount {
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.record-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.record-icon-btn {
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+}
+
+.record-icon-btn svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.edit-btn {
+    color: #3B82F6;
+}
+
+.delete-btn {
+    color: #DC6262;
+}
+
+.edit-btn:hover {
+    background: rgba(59, 130, 246, 0.12);
+}
+
+.delete-btn:hover {
+    background: rgba(220, 98, 98, 0.12);
+}
+
+.record-icon-btn:active {
+    transform: scale(0.92);
+}
+
+@media (max-width: 380px) {
+    .record-card {
+        gap: 7px;
+        padding: 10px;
+    }
+
+    .record-amount {
+        font-size: 13px;
+    }
+
+    .record-actions {
+        gap: 1px;
+    }
+
+    .record-icon-btn {
+        width: 30px;
+        height: 30px;
+    }
+}

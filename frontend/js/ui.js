@@ -27,12 +27,24 @@ function closeSheet() {
 }
 
 document.getElementById('btn-add').addEventListener('click', () => {
+    editingRecord = null;
+
     const form = document.getElementById('form-add-record');
+
     if (form) {
         form.reset();
+        form.elements.type.disabled = false;
         form.elements.date.value = new Date().toISOString().slice(0, 10);
+
+        const title = sheet.querySelector('h3');
+        if (title) title.textContent = 'Новая запись';
+
+        const submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.textContent = 'Сохранить';
+
         updateFormFields();
     }
+
     openSheet();
 });
 
@@ -78,35 +90,88 @@ async function loadRecords(type = 'all') {
 
 function renderRecords(records) {
     recordsList.innerHTML = '';
+
     if (records.length === 0) {
-        recordsList.innerHTML = '<p class="empty">Нет записей. Добавьте первую!</p>';
+        recordsList.innerHTML =
+            '<p class="empty">Нет записей. Добавьте первую!</p>';
         return;
     }
+
+    const typeTitles = {
+        fuel: 'Заправка',
+        service: 'ТО',
+        ins: 'Страховка',
+        tax: 'Налог',
+        tires: 'Шины',
+        other: 'Другое'
+    };
+
     records.forEach(r => {
-        const typeTitles = {
-            'fuel': 'Заправка', 'service': 'ТО', 'ins': 'Страховка',
-            'tax': 'Налог', 'tires': 'Шины', 'other': 'Другое'
-        };
-        const d = new Date(r.date);
-        const dateStr = d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const d = new Date(r.date + 'T00:00:00');
+        const dateStr = d.toLocaleDateString('ru-RU');
+
         let meta = dateStr;
         if (r.mileage) meta += ` • ${r.mileage} км`;
         if (r.liters) meta += ` • ${r.liters} л`;
 
         const card = document.createElement('div');
         card.className = 'record-card';
-        
-        // Делаем карточку кликабельной
-        card.style.cursor = 'pointer';
-        card.onclick = () => confirmDelete(r.type, r.id, r.title);
 
-        card.innerHTML = `
-            <div class="record-info">
-                <span class="record-title">${typeTitles[r.type] || r.type} ${r.has_receipt ? '📎' : ''}</span>
-                <span class="record-meta">${meta}</span>
-            </div>
-            <div class="record-amount">${r.cost ? r.cost + ' BYN' : ''}</div>
+        const info = document.createElement('div');
+        info.className = 'record-info';
+
+        const title = document.createElement('span');
+        title.className = 'record-title';
+        title.textContent =
+            `${typeTitles[r.type] || r.type} ${r.has_receipt ? '📎' : ''}`;
+
+        const details = document.createElement('span');
+        details.className = 'record-meta';
+        details.textContent = meta;
+
+        info.append(title, details);
+
+        const amount = document.createElement('div');
+        amount.className = 'record-amount';
+        amount.textContent = r.cost ? `${r.cost} BYN` : '';
+
+        const actions = document.createElement('div');
+        actions.className = 'record-actions';
+
+        const editButton = document.createElement('button');
+        editButton.className = 'record-icon-btn edit-btn';
+        editButton.type = 'button';
+        editButton.title = 'Изменить';
+        editButton.setAttribute('aria-label', 'Изменить запись');
+        editButton.innerHTML = `
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>
+            </svg>
         `;
+        editButton.addEventListener('click', () => {
+            editRecord(r);
+        });
+
+        const deleteButton = document.createElement('button');
+        deleteButton.className = 'record-icon-btn delete-btn';
+        deleteButton.type = 'button';
+        deleteButton.title = 'Удалить';
+        deleteButton.setAttribute('aria-label', 'Удалить запись');
+        deleteButton.innerHTML = `
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 6h18"/>
+                <path d="M8 6V4h8v2"/>
+                <path d="m19 6-1 14H6L5 6"/>
+                <path d="M10 11v5M14 11v5"/>
+            </svg>
+        `;
+        deleteButton.addEventListener('click', () => {
+            confirmDelete(r.type, r.id, r.title);
+        });
+
+        actions.append(editButton, deleteButton);
+        card.append(info, amount, actions);
         recordsList.appendChild(card);
     });
 }
@@ -133,6 +198,7 @@ const formType = document.getElementById('form-type');
 const fieldService = document.getElementById('field-service');
 const fieldFuel = document.getElementById('field-fuel');
 const fieldValidUntil = document.getElementById('field-valid-until');
+let editingRecord = null;
 
 function updateFormFields() {
     if (!formType) return;
@@ -150,60 +216,120 @@ if (formType) {
     formType.addEventListener('change', updateFormFields);
     updateFormFields();
 
+    
     document.getElementById('form-add-record').addEventListener('submit', async (e) => {
         e.preventDefault();
+
         const form = e.target;
         const btn = form.querySelector('button[type="submit"]');
         btn.disabled = true;
 
-        const type = form.elements.type.value;
+        const type = editingRecord ? editingRecord.type : form.elements.type.value;
+
         const formData = new FormData();
-        formData.append('date', form.elements.date.value || new Date().toISOString().slice(0, 10));
-        
-        if (form.elements.cost.value) formData.append('cost', form.elements.cost.value);
-        if (form.elements.mileage.value) formData.append('mileage', form.elements.mileage.value);
-        
-        if (form.elements.description.value) {
-            if (type === 'service') formData.append('work_type', form.elements.description.value);
-            else if (type === 'fuel') formData.append('fuel_type', form.elements.description.value);
-            else formData.append('description', form.elements.description.value);
+
+        formData.append('date', form.elements.date.value);
+
+        if (form.elements.cost.value) {
+            formData.append('cost', form.elements.cost.value);
         }
 
-        if (type === 'fuel' && form.elements.liters.value) formData.append('liters', form.elements.liters.value);
-        if ((type === 'ins' || type === 'tax') && form.elements.valid_until.value) formData.append('valid_until', form.elements.valid_until.value);
-        
-        if (form.elements.receipt.files[0]) formData.append('receipt', form.elements.receipt.files[0]);
+        if (form.elements.mileage.value) {
+            formData.append('mileage', form.elements.mileage.value);
+        }
+
+        const description = form.elements.description.value;
+
+        if (description) {
+            if (type === 'service') {
+                formData.append('work_type', description);
+            } else if (type === 'fuel') {
+                formData.append('fuel_type', description);
+            } else {
+                formData.append('description', description);
+            }
+        }
+
+        if (type === 'fuel' && form.elements.liters.value) {
+            formData.append('liters', form.elements.liters.value);
+        }
+
+        if ((type === 'ins' || type === 'tax') &&
+            form.elements.valid_until.value) {
+            formData.append('valid_until', form.elements.valid_until.value);
+        }
+
+        if (form.elements.receipt.files[0]) {
+            formData.append('receipt', form.elements.receipt.files[0]);
+        }
 
         let url = '/api/expenses/';
-        if (type === 'fuel') url = '/api/refuelings/';
-        if (type === 'service') url = '/api/service-records/';
-        if (['ins', 'tax', 'tires', 'other'].includes(type)) formData.append('category', type);
+
+        if (type === 'fuel') {
+            url = '/api/refuelings/';
+        } else if (type === 'service') {
+            url = '/api/service-records/';
+        } else {
+            formData.append('category', type);
+        }
+
+        const isEditing = editingRecord !== null;
+
+        if (isEditing) {
+            url += `${editingRecord.id}/`;
+        }
 
         try {
             const token = Auth.getAccess();
+
             const resp = await fetch(url, {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${token}` },
+                method: isEditing ? 'PATCH' : 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                },
                 body: formData
             });
 
             if (resp.ok) {
-                showToast('Запись добавлена!');
+                showToast(isEditing
+                    ? 'Запись успешно изменена!'
+                    : 'Запись добавлена!'
+                );
+
+                editingRecord = null;
+                form.elements.type.disabled = false;
+
                 closeSheet();
                 form.reset();
                 updateFormFields();
+
+                const title = sheet.querySelector('h3');
+                if (title) title.textContent = 'Новая запись';
+
+                btn.textContent = 'Сохранить';
+
                 loadRecords(currentFilter);
+
             } else {
                 const err = await resp.json();
-                const errMsg = Object.values(err).flat().join(', ');
-                showToast('Ошибка: ' + (errMsg || 'Не удалось сохранить'));
+                const errMsg = Object.entries(err)
+                    .map(([key, value]) =>
+                        `${key}: ${Array.isArray(value) ? value.join(', ') : value}`
+                    )
+                    .join('; ');
+
+                showToast('Ошибка: ' + errMsg);
+                console.error('Ошибка сохранения:', err);
             }
+
         } catch (err) {
+            console.error(err);
             showToast('Ошибка сети');
         } finally {
             btn.disabled = false;
         }
     });
+
 }
 
 
@@ -549,5 +675,77 @@ async function confirmDelete(type, id, title) {
         }
     } catch (err) {
         showToast('Ошибка сети');
+    }
+}
+
+// ==========================================
+// 8. РЕДАКТИРОВАНИЕ ЗАПИСИ
+// ==========================================
+
+async function editRecord(record) {
+    let url = '';
+
+    if (record.type === 'fuel') {
+        url = `/api/refuelings/${record.id}/`;
+    } else if (record.type === 'service') {
+        url = `/api/service-records/${record.id}/`;
+    } else {
+        url = `/api/expenses/${record.id}/`;
+    }
+
+    try {
+        const token = Auth.getAccess();
+
+        const response = await fetch(url, {
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error('Не удалось загрузить запись');
+        }
+
+        const data = await response.json();
+
+        const form = document.getElementById('form-add-record');
+
+        editingRecord = {
+            id: record.id,
+            type: record.type
+        };
+
+        form.reset();
+
+        form.elements.type.disabled = false;
+        form.elements.type.value = record.type;
+
+        form.elements.date.value = data.date || '';
+        form.elements.cost.value = data.cost ?? '';
+        form.elements.mileage.value = data.mileage ?? '';
+
+        if (record.type === 'fuel') {
+            form.elements.description.value = data.fuel_type || '';
+            form.elements.liters.value = data.liters ?? '';
+        } else if (record.type === 'service') {
+            form.elements.description.value = data.work_type || '';
+        } else {
+            form.elements.description.value = data.description || '';
+            form.elements.valid_until.value = data.valid_until || '';
+        }
+
+        updateFormFields();
+
+        const title = sheet.querySelector('h3');
+        if (title) title.textContent = 'Редактирование записи';
+
+        const submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.textContent = 'Сохранить изменения';
+
+        openSheet();
+
+    } catch (error) {
+        console.error(error);
+        showToast('Не удалось открыть запись для изменения');
     }
 }
